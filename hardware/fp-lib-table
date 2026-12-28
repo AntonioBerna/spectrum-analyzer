@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "spectrum-analyzer")(type "KiCad")(uri "${KIPRJMOD}/spectrum-analyzer.pretty")(options "")(descr "Modules used by this board"))
+)
