@@ -29,7 +29,7 @@ The following is the schematic of the project:
 > You can find the Fritzing project file in the `.github/fritzing/` directory.
 
 > [!WARNING]
-> You need to have the [PlatformIO](https://platformio.org/install/ide?install=vscode) extension installed on your Visual Studio Code.
+> You need [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/index.html) v6.0 or later. The PDF still describes the previous PlatformIO/Arduino firmware.
 
 ## Mini docs
 
@@ -39,17 +39,23 @@ If you want to use the project, you need to clone the repository with the follow
 git clone https://github.com/AntonioBerna/spectrum-analyzer.git
 ```
 
-Then you need to open the project with Visual Studio Code and upload the code to the ESP32 DevKit V1.
+Then activate the ESP-IDF environment (here with the `get_idf` alias), build the firmware and upload it to the ESP32 DevKit V1:
+
+```
+get_idf
+cd firmware
+idf.py -p PORT flash monitor
+```
 
 ## Simulator (SDL2)
 
-You can run the firmware on your computer, without the ESP32: the system microphone replaces the KY-037 and an SDL2 window replaces the OLED display. You need a C++17 compiler, `make` and SDL2 (`brew install sdl2` or `apt install libsdl2-dev`).
+You can run the same `app_main()` on your computer, without the ESP32: the system microphone replaces the KY-037 and an SDL2 window replaces the OLED display. You need a C++17 compiler, `make` and SDL2 (`brew install sdl2` or `apt install libsdl2-dev`).
 
 ```
 make -C sim run
 ```
 
-`make -C sim test` checks the firmware against a synthetic tone, without microphone or window.
+`make -C sim test` checks the spectrum of synthetic signals, without microphone or window.
 
 > [!NOTE]
 > On macOS the terminal needs the microphone permission (System Settings > Privacy & Security > Microphone), otherwise the input is silent.

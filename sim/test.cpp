@@ -1,42 +1,64 @@
-// Runs the firmware on a synthetic tone and checks which bar is the tallest
-#include <SDL.h>
+// Runs app_main() on synthetic signals and checks the bars it draws
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 
-#include "settings.h"
+#include "display.h"
+#include "microphone.h"
 
-constexpr int TONE_BIN = 10;
+constexpr int BARS = SCREEN_WIDTH / (BAR_WIDTH + BAR_SPACING);
+constexpr int BINS_PER_BAR = SAMPLES / 2 / BARS;
+constexpr int LOW_BIN = 10;
+constexpr int HIGH_BIN = 50;
+constexpr int FRAMES = 200; // per signal, enough for any filter to settle
 
-uint32_t micros(void) {
-  static uint32_t now = 0;
-  return now += 1000;
+static int frame = 0;
+
+void displayInit(void) {}
+void microphoneInit(void) {}
+
+// First two tones with the same amplitude, then silence
+void microphoneRead(uint16_t samples[SAMPLES]) {
+  double amplitude = frame < FRAMES ? 500 : 0;
+  for (int i = 0; i < SAMPLES; ++i) {
+    double t = 2 * M_PI * i / SAMPLES;
+    samples[i] = 2048 + amplitude * (sin(LOW_BIN * t) + sin(HIGH_BIN * t));
+  }
 }
 
-void pinMode(uint8_t, uint8_t) {}
-
-uint16_t analogRead(uint8_t) {
-  static uint32_t n = 0;
-  return 2048 + 1000 * sin(TWO_PI * TONE_BIN * (n++ % SAMPLES) / SAMPLES);
-}
-
-static int barHeight(int bin) {
-  Adafruit_SSD1306 display;
+static int barHeight(const uint8_t *framebuffer, int bar) {
   int height = 0;
-  for (int y = 0; y < SCREEN_HEIGHT; ++y) height += display.getPixel(bin * (BAR_WIDTH + BAR_SPACING), y);
+  for (int page = 0; page < SCREEN_HEIGHT / 8; ++page) {
+    height += __builtin_popcount(framebuffer[page * SCREEN_WIDTH + bar * (BAR_WIDTH + BAR_SPACING)]);
+  }
   return height;
 }
 
-int main(int, char **) {
-  setup();
-  for (int i = 0; i < 10; ++i) loop(); // let the low-pass filter settle
-
-  for (int bin = 0; bin < SCREEN_WIDTH / (BAR_WIDTH + BAR_SPACING); ++bin) {
-    int height = barHeight(bin);
-    bool nearTone = abs(bin - TONE_BIN) <= 1; // Hann window leaks into adjacent bins
-    if (bin == TONE_BIN ? height < SCREEN_HEIGHT - 1 : height >= (nearTone ? SCREEN_HEIGHT - 1 : 8)) {
-      printf("FAIL: bar %d is %d px high\n", bin, height);
-      return EXIT_FAILURE;
+static void check(const uint8_t *framebuffer, bool tones) {
+  for (int bar = 0; bar < BARS; ++bar) {
+    int height = barHeight(framebuffer, bar);
+    bool isTone = bar == LOW_BIN / BINS_PER_BAR || bar == HIGH_BIN / BINS_PER_BAR;
+    bool nearTone = abs(bar - LOW_BIN / BINS_PER_BAR) == 1 || abs(bar - HIGH_BIN / BINS_PER_BAR) == 1;
+    if (tones && nearTone) continue; // Hann window leaks into adjacent bins
+    if (tones && isTone ? height < SCREEN_HEIGHT - 2 : height > 0) {
+      printf("FAIL: %s, bar %d is %d px high\n", tones ? "tones" : "silence", bar, height);
+      exit(EXIT_FAILURE);
     }
   }
-  puts("OK");
-  return EXIT_SUCCESS;
+}
+
+void displayShow(const uint8_t framebuffer[FRAMEBUFFER_SIZE]) {
+  ++frame;
+  if (frame == FRAMES) check(framebuffer, true);
+  if (frame == 2 * FRAMES) {
+    check(framebuffer, false);
+    puts("OK");
+    exit(EXIT_SUCCESS);
+  }
+}
+
+extern "C" void app_main(void);
+
+int main(void) {
+  app_main();
 }

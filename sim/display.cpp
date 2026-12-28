@@ -1,18 +1,16 @@
 #include <SDL.h>
-#include <algorithm>
 #include <stdlib.h>
 
-#include "settings.h"
+#include "display.h"
 
 constexpr int SCALE = 6;
 constexpr uint32_t PIXEL_ON = 0xFF40C8FF; // ARGB, blue OLED
 constexpr uint32_t PIXEL_OFF = 0xFF000000;
 
-static uint32_t ram[SCREEN_HEIGHT][SCREEN_WIDTH];
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 
-bool Adafruit_SSD1306::begin(uint8_t, uint8_t) {
+void displayInit(void) {
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
   SDL_Window *window = nullptr;
   if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0) {
@@ -25,31 +23,28 @@ bool Adafruit_SSD1306::begin(uint8_t, uint8_t) {
                                 SCREEN_WIDTH, SCREEN_HEIGHT);
   }
   if (!texture) {
-    // Returning false would leave the firmware in its infinite error loop
     fprintf(stderr, "Display: %s\n", SDL_GetError());
     exit(EXIT_FAILURE);
   }
-  return true;
 }
 
-void Adafruit_SSD1306::clearDisplay(void) {
-  this->fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, BLACK);
-}
-
-void Adafruit_SSD1306::fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
-  for (int row = std::max<int>(y, 0); row < std::min(y + h, SCREEN_HEIGHT); ++row) {
-    for (int col = std::max<int>(x, 0); col < std::min(x + w, SCREEN_WIDTH); ++col) {
-      ram[row][col] = color ? PIXEL_ON : PIXEL_OFF;
+void displayShow(const uint8_t framebuffer[FRAMEBUFFER_SIZE]) {
+  // app_main() never returns, so closing the window is handled here
+  SDL_Event event;
+  while (SDL_PollEvent(&event)) {
+    if (event.type == SDL_QUIT) {
+      SDL_Quit();
+      exit(EXIT_SUCCESS);
     }
   }
-}
 
-bool Adafruit_SSD1306::getPixel(int16_t x, int16_t y) {
-  return ram[y][x] == PIXEL_ON;
-}
-
-void Adafruit_SSD1306::display(void) {
-  SDL_UpdateTexture(texture, nullptr, ram, sizeof(ram[0]));
+  static uint32_t pixels[SCREEN_HEIGHT][SCREEN_WIDTH];
+  for (int y = 0; y < SCREEN_HEIGHT; ++y) {
+    for (int x = 0; x < SCREEN_WIDTH; ++x) {
+      pixels[y][x] = framebuffer[y / 8 * SCREEN_WIDTH + x] >> (y % 8) & 1 ? PIXEL_ON : PIXEL_OFF;
+    }
+  }
+  SDL_UpdateTexture(texture, nullptr, pixels, sizeof(pixels[0]));
   SDL_RenderCopy(renderer, texture, nullptr, nullptr);
   SDL_RenderPresent(renderer);
 }

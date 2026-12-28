@@ -1,4 +1,6 @@
-.pio
+firmware/build
+firmware/sdkconfig
+firmware/sdkconfig.old
 sim/simulator
 sim/test-simulator
 .vscode/.browse.c_cpp.db*

@@ -1,20 +1,20 @@
-CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -I. -I../include $(shell sdl2-config --cflags)
-LDLIBS = $(shell sdl2-config --libs)
-FIRMWARE = ../src/main.cpp ../src/fft.cpp
-HEADERS = $(wildcard *.h ../include/*.h)
+FIRMWARE = ../firmware/main
+SOURCES = $(FIRMWARE)/main.cpp $(FIRMWARE)/fft.cpp
+HEADERS = $(wildcard $(FIRMWARE)/*.h)
+CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -I$(FIRMWARE)
 
-simulator: main.cpp display.cpp $(FIRMWARE) $(HEADERS)
-	$(CXX) $(CXXFLAGS) $(filter %.cpp,$^) -o $@ $(LDLIBS)
+simulator: main.cpp display.cpp microphone.cpp $(SOURCES) $(HEADERS)
+	$(CXX) $(CXXFLAGS) $(shell sdl2-config --cflags) $(filter %.cpp,$^) -o $@ $(shell sdl2-config --libs)
 
-test-simulator: test.cpp display.cpp $(FIRMWARE) $(HEADERS)
-	$(CXX) $(CXXFLAGS) $(filter %.cpp,$^) -o $@ $(LDLIBS)
+test-simulator: test.cpp $(SOURCES) $(HEADERS)
+	$(CXX) $(CXXFLAGS) $(filter %.cpp,$^) -o $@
 
 .PHONY: run test clean
 run: simulator
 	./simulator
 
 test: test-simulator
-	SDL_VIDEODRIVER=dummy ./test-simulator
+	./test-simulator
 
 clean:
 	rm -f simulator test-simulator

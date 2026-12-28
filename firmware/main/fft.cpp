@@ -1,35 +1,10 @@
 #include "fft.h"
 
+#include <math.h>
+#include <string.h>
+
 EngineFFT::EngineFFT(void) {
   this->levels = log2(SAMPLES);
-  this->samplingPeriod = round(1000000 * (1.0 / SAMPLE_RATE)); // T[us] = 1 / f => T * 10^(-6) = 1 / f => T = 10^6 / f
-  this->fontSize = 1;
-  this->lastFilteredValue = 0.0f;
-}
-
-void EngineFFT::displayInit(uint32_t baudrate) {
-  Serial.begin(baudrate);
-  Wire.begin();
-
-  this->display = Adafruit_SSD1306(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
-  if (!this->display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
-    Serial.println(F("SSD1306 allocation failed"));
-    for (;;);
-  }
-  this->display.setTextColor(WHITE);
-  this->display.clearDisplay();
-  this->display.display();
-}
-
-float EngineFFT::antiAliasingLowPassFilter(uint16_t sample) {
-  // Normalize the sample value to a range between 0 and 1
-  float currentValue = sample / ((1 << ADC_RESOLUTION) - 1.0f);
-
-  // IIR Low-Pass Filter
-  float filteredValue = alpha * currentValue + (1.0f - alpha) * this->lastFilteredValue;
-  this->lastFilteredValue = filteredValue;
-
-  return filteredValue;
 }
 
 void EngineFFT::removeDC(void) {
@@ -50,7 +25,7 @@ void EngineFFT::windowing(void) {
     double ratio = i / samplesMinusOne;
 
     // Hann Window factor
-    double weighingFactor = 0.5 * (1.0 - cos(TWO_PI * ratio));
+    double weighingFactor = 0.5 * (1.0 - cos(2.0 * M_PI * ratio));
 
     // Applying Hann Window to samples
     this->re[i] *= weighingFactor;
@@ -141,35 +116,41 @@ void EngineFFT::fft(void) {
 
 void EngineFFT::createMagnitudes(void) {
   for (uint16_t i = 0; i < SAMPLES; ++i) {
-    this->re[i] = sqrt(sq(this->re[i]) + sq(this->im[i]));
+    this->re[i] = sqrt(this->re[i] * this->re[i] + this->im[i] * this->im[i]);
   }
 }
 
-double EngineFFT::getPeak(void) {
-  double peak = 0.0;
-  for (uint16_t i = 0; i < SAMPLES; ++i) {
-    peak = (peak > this->re[i]) ? peak : this->re[i];
-  }
-  return peak;
-}
+void EngineFFT::drawBigBars(uint8_t framebuffer[FRAMEBUFFER_SIZE]) {
+  // The bars cover all the bins from 0 to the Nyquist frequency
+  constexpr int BARS = SCREEN_WIDTH / (BAR_WIDTH + BAR_SPACING);
+  constexpr int BINS_PER_BAR = SAMPLES / 2 / BARS;
+  static_assert(BINS_PER_BAR * BARS == SAMPLES / 2, "the bars must split the spectrum evenly");
 
-void EngineFFT::drawBigBars(void) {
   this->createMagnitudes();
-  double peak = this->getPeak();
-   
-  this->display.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, BLACK);
 
-  for (uint16_t i = 0; i < maxBars && i < SAMPLES; ++i) {
-    double magnitude = this->re[i];
-    double logMagnitude = magnitude > 0.0 ? log(magnitude + 1.0) : 0.0;
-    double normalizedHeight = (logMagnitude / log(peak + 1.0)) * SCREEN_HEIGHT;
-    uint16_t barHeight = static_cast<uint16_t>(normalizedHeight);
-
-    uint16_t x = i * (BAR_WIDTH + BAR_SPACING);
-    uint16_t y = SCREEN_HEIGHT - barHeight;
-
-    this->display.fillRect(x, y, BAR_WIDTH, barHeight, WHITE);
+  // Level of the loudest bin of each bar, in dB relative to a full-scale sine wave,
+  // whose magnitude is SAMPLES / 8: amplitude 1 / 2, Hann Window gain 1 / 2, half of the spectrum
+  double level[BARS];
+  double top = MIN_TOP_LEVEL;
+  for (int bar = 0; bar < BARS; ++bar) {
+    double magnitude = 1e-9; // avoids log10(0)
+    for (int bin = bar * BINS_PER_BAR; bin < (bar + 1) * BINS_PER_BAR; ++bin) {
+      magnitude = fmax(magnitude, this->re[bin]);
+    }
+    level[bar] = 20.0 * log10(magnitude / (SAMPLES / 8));
+    top = fmax(top, level[bar]);
   }
 
-  this->display.display();
+  memset(framebuffer, 0, FRAMEBUFFER_SIZE);
+
+  for (int bar = 0; bar < BARS; ++bar) {
+    int barHeight = fmax(0.0, 1.0 + (level[bar] - top) / LEVEL_RANGE) * SCREEN_HEIGHT;
+
+    int x = bar * (BAR_WIDTH + BAR_SPACING);
+    for (int y = SCREEN_HEIGHT - barHeight; y < SCREEN_HEIGHT; ++y) {
+      for (int column = x; column < x + BAR_WIDTH; ++column) {
+        framebuffer[y / 8 * SCREEN_WIDTH + column] |= 1 << (y % 8);
+      }
+    }
+  }
 }
