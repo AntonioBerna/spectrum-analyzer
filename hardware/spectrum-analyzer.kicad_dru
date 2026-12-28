@@ -1,0 +1,6 @@
+(version 1)
+
+# Figure 13 of the datasheet of the IM69D128S: hole of 0.6 mm inside a ring of 0.985 mm, 0.1925 mm apart
+(rule "sound hole of the microphone"
+	(condition "A.memberOfFootprint('MK1') && B.memberOfFootprint('MK1')")
+	(constraint hole_clearance (min 0.19mm)))

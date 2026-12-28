@@ -98,7 +98,7 @@ This revision has not been built yet: order a few boards first. The QFN and the 
 - Print the board at 1:1 and try the display, its flat cable and the battery on it.
 - Check on the datasheet of SW3 that ON and OFF are on the right side.
 - C9 and C10 depend on the crystal: `2 * (CL - stray)`, here with about 3 pF of stray capacitance.
-- The smallest features are 0.15 mm tracks and gaps, and 0.5 mm vias with 0.3 mm holes; the vias under U1 and U4 have 0.2 mm holes.
+- The smallest features are 0.15 mm tracks and gaps, and 0.5 mm vias with 0.3 mm holes; the vias under U1 and U4 have 0.2 mm holes. The copper ring of the microphone is 0.19 mm from its hole, as Infineon recommends: check that the manufacturer accepts it.
 
 ```
 kicad-cli pcb drc --schematic-parity --severity-error --exit-code-violations spectrum-analyzer.kicad_pcb
