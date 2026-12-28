@@ -1,2 +1,13 @@
 *.tex linguist-detectable=false
 *.py linguist-detectable=false
+
+# KiCad files are data for GitHub, so by default they do not count as a language
+*.kicad_sch linguist-detectable=true
+*.kicad_sym linguist-detectable=true
+*.kicad_pcb linguist-detectable=true
+*.kicad_mod linguist-detectable=true
+
+# 3D models: text files, but not worth a diff
+*.step -diff
+*.stl -diff
+*.blend binary

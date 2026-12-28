@@ -1,4 +1,21 @@
+# Local settings, history and backups
 *.kicad_prl
+.history/
 *-backups/
+*.kicad_*-bak
+*.bak
+_autosave-*
 fp-info-cache
+
+# Lock files, present while KiCad is open
+~*.lck
+
+# Generated from the project
 gerbers/
+*.net
+*.dsn
+*.ses
+*.rpt
+
+# Backups of Blender
+*.blend[0-9]*
