@@ -40,3 +40,16 @@ git clone https://github.com/AntonioBerna/spectrum-analyzer.git
 ```
 
 Then you need to open the project with Visual Studio Code and upload the code to the ESP32 DevKit V1.
+
+## Simulator (SDL2)
+
+You can run the firmware on your computer, without the ESP32: the system microphone replaces the KY-037 and an SDL2 window replaces the OLED display. You need a C++17 compiler, `make` and SDL2 (`brew install sdl2` or `apt install libsdl2-dev`).
+
+```
+make -C sim run
+```
+
+`make -C sim test` checks the firmware against a synthetic tone, without microphone or window.
+
+> [!NOTE]
+> On macOS the terminal needs the microphone permission (System Settings > Privacy & Security > Microphone), otherwise the input is silent.
